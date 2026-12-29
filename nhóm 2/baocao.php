@@ -35,6 +35,67 @@ $tong = array_sum(array_column($ds, 'tong_thanh_toan'));
 $phi = array_sum(array_column($ds, 'phi_dich_vu'));
 $xuat = $_GET['xuat'] ?? '';
 
+// Thống kê trong kỳ
+$so_gd = count($ds);
+$dk_moi = count(array_filter($ds, fn($r) => $r['loai'] === 'Đăng ký mới'));
+$gia_han = $so_gd - $dk_moi;
+$so_hv = count(array_unique(array_column($ds, 'ma_hv')));
+
+// Kỳ dài hơn 62 ngày thì gộp theo tháng, ngược lại theo ngày
+$theo_thang = !$canh && (strtotime($den) - strtotime($tu)) / 86400 > 62;
+$theo_tg = [];
+$theo_goi = [];
+foreach ($ds as $r) {
+    $k = date($theo_thang ? 'm/Y' : 'd/m', strtotime($r['ngay_giao_dich']));
+    $theo_tg[$k] = ($theo_tg[$k] ?? 0) + $r['tong_thanh_toan'];
+
+    $g = $r['ten_goi'];
+    $theo_goi[$g] ??= ['luot' => 0, 'phi' => 0, 'tong' => 0];
+    $theo_goi[$g]['luot']++;
+    $theo_goi[$g]['phi'] += $r['phi_dich_vu'];
+    $theo_goi[$g]['tong'] += $r['tong_thanh_toan'];
+}
+
+// Trạng thái hội viên tại thời điểm hiện tại (không phụ thuộc kỳ)
+$tt_hv = array_fill_keys(['Đang hoạt động', 'Sắp hết hạn', 'Đã hết hạn', 'Chưa đăng ký', 'Ngừng hoạt động'], 0);
+$hvs = q('SELECT h.trang_thai, MAX(d.ngay_ket_thuc) k FROM hoivien h LEFT JOIN dangky d ON d.ma_hv = h.ma_hv GROUP BY h.ma_hv, h.trang_thai');
+foreach ($hvs as $r) {
+    $tt_hv[$r['trang_thai'] === 'Ngừng hoạt động' ? 'Ngừng hoạt động' : trang_thai($r['k'])]++;
+}
+
+// Các dòng thống kê dùng chung cho Excel và PDF
+$tk = [
+    ['THỐNG KÊ TỔNG HỢP'],
+    ['Số giao dịch', (float)$so_gd],
+    ['Đăng ký mới', (float)$dk_moi],
+    ['Gia hạn', (float)$gia_han],
+    ['Hội viên có giao dịch', (float)$so_hv],
+    [],
+    ['THỐNG KÊ THEO GÓI TẬP'],
+    ['Gói tập', 'Số lượt', 'Phí DV', 'Doanh thu'],
+];
+foreach ($theo_goi as $ten => $x) {
+    $tk[] = [$ten, (float)$x['luot'], (float)$x['phi'], (float)$x['tong']];
+}
+$tk[] = [];
+$tk[] = ['TRẠNG THÁI HỘI VIÊN (hiện tại)'];
+foreach ($tt_hv as $ten => $n) {
+    $tk[] = [$ten, (float)$n];
+}
+
+// Vẽ biểu đồ cột bằng HTML/CSS, không cần thư viện
+function bieu_do($data, $fmt)
+{
+    $max = max([1, ...array_values($data)]);
+    $html = '<div class="chart">';
+    foreach ($data as $nhan => $v) {
+        $html .= '<div class="col"><span>' . e($fmt($v)) . '</span>'
+            . '<i style="height:' . round($v / $max * 160) . 'px"></i>'
+            . '<small>' . e($nhan) . '</small></div>';
+    }
+    return $html . ($data ? '' : 'Không có dữ liệu.') . '</div>';
+}
+
 if ($xuat && !$canh) {
     $dong = [
         ['GYMFLOW - BÁO CÁO DOANH THU'],
@@ -55,6 +116,7 @@ if ($xuat && !$canh) {
         ];
     }
     $dong[] = ['', '', '', '', 'Tổng cộng', (float)$phi, (float)$tong];
+    $dong_xlsx = [...$dong, [], ...$tk];
 
     if ($xuat === 'xlsx') {
         if (!class_exists('ZipArchive')) {
@@ -62,7 +124,7 @@ if ($xuat && !$canh) {
         }
 
         $xml_rows = '';
-        foreach ($dong as $i => $row) {
+        foreach ($dong_xlsx as $i => $row) {
             $row_num = $i + 1;
             $xml_rows .= '<row r="' . $row_num . '">';
             foreach (array_values($row) as $j => $val) {
@@ -135,6 +197,17 @@ if ($xuat && !$canh) {
                     <th class="r"><?= tien($tong) ?></th>
                 </tr>
             </table>
+            <br>
+            <table>
+                <?php foreach ($tk as $row): ?>
+                    <tr>
+                        <?php if (!$row): ?><td colspan="4">&nbsp;</td><?php endif ?>
+                        <?php foreach ($row as $j => $v): ?>
+                            <td<?= count($row) === 1 ? ' colspan="4"' : '' ?>><?= count($row) === 1 ? '<b>' . e($v) . '</b>' : e(is_float($v) ? number_format($v, 0, ',', '.') : $v) ?></td>
+                        <?php endforeach ?>
+                    </tr>
+                <?php endforeach ?>
+            </table>
             <script>window.print()</script>
         </body>
         </html>
@@ -156,6 +229,42 @@ $ds_ky = [
     'tuychon' => 'Tùy chọn',
 ];
 ?>
+
+<style>
+/* Biểu đồ cột (GMS-006) */
+.chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    overflow-x: auto;
+    background: #17243d;
+    border: 1px solid #263554;
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 16px;
+}
+
+.chart .col {
+    flex: 1;
+    min-width: 72px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+}
+
+.chart i {
+    width: 100%;
+    max-width: 46px;
+    background: #f97316;
+    border-radius: 6px 6px 0 0;
+}
+
+.chart small {
+    color: #94a3b8;
+}
+</style>
 
 <?php if ($canh): ?>
     <div class="msg err"><?= e($canh) ?></div>
@@ -182,6 +291,42 @@ $ds_ky = [
     <div class="card">Phí dịch vụ thu được<strong><?= tien($phi) ?></strong></div>
 </div>
 
+<div class="grid">
+    <div class="card">Số giao dịch<strong><?= $so_gd ?></strong></div>
+    <div class="card">Đăng ký mới<strong><?= $dk_moi ?></strong></div>
+    <div class="card">Gia hạn<strong><?= $gia_han ?></strong></div>
+    <div class="card">Hội viên có giao dịch<strong><?= $so_hv ?></strong></div>
+</div>
+
+<h2>Doanh thu theo <?= $theo_thang ? 'tháng' : 'ngày' ?> (VNĐ)</h2>
+<?= bieu_do($theo_tg, fn($v) => number_format($v, 0, ',', '.')) ?>
+
+<h2>Doanh thu theo gói tập (VNĐ)</h2>
+<?= bieu_do(array_map(fn($x) => $x['tong'], $theo_goi), fn($v) => number_format($v, 0, ',', '.')) ?>
+
+<h2>Trạng thái hội viên</h2>
+<?= bieu_do($tt_hv, fn($v) => $v) ?>
+
+<h2>Thống kê theo gói tập</h2>
+<div class="scroll">
+    <table>
+        <tr><th>Gói tập</th><th>Số lượt</th><th>Phí dịch vụ</th><th>Doanh thu</th><th>Tỷ trọng</th></tr>
+        <?php foreach ($theo_goi as $ten => $x): ?>
+            <tr>
+                <td><?= e($ten) ?></td>
+                <td><?= $x['luot'] ?></td>
+                <td><?= tien($x['phi']) ?></td>
+                <td><?= tien($x['tong']) ?></td>
+                <td><?= $tong > 0 ? round($x['tong'] / $tong * 100, 1) : 0 ?>%</td>
+            </tr>
+        <?php endforeach ?>
+        <?php if (!$theo_goi): ?>
+            <tr><td colspan="5">Không có giao dịch trong kỳ.</td></tr>
+        <?php endif ?>
+    </table>
+</div>
+
+<h2>Chi tiết giao dịch</h2>
 <div class="scroll">
     <table>
         <tr>

@@ -543,3 +543,37 @@ tr.sel {
         padding: 18px 16px;
     }
 }
+
+/* Biểu đồ cột (GMS-006) */
+.chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    overflow-x: auto;
+    background: #17243d;
+    border: 1px solid #263554;
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 16px;
+}
+
+.chart .col {
+    flex: 1;
+    min-width: 72px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+}
+
+.chart i {
+    width: 100%;
+    max-width: 46px;
+    background: #f97316;
+    border-radius: 6px 6px 0 0;
+}
+
+.chart small {
+    color: #94a3b8;
+}
