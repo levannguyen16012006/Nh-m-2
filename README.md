@@ -24,6 +24,6 @@
 ## Thành viên & Phân công
 - Lê Văn Nguyên (CNTT 47E — Đại học Quy Nhơn)
 - Các thành viên nhóm dự án GymFlow
-- Nguyễn Lê Yến Trúc
 - Nguyễn Xuân Hào
 - Phùng Thị Thu Trinh
+- Nguyễn Lê Yến Trúc
