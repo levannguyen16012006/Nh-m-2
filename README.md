@@ -7,7 +7,6 @@
 - Quản lý hồ sơ hội viên (`member`: thêm, sửa, tìm kiếm, trạng thái thẻ)
 - Quản lý gói tập và thời hạn (`package`: bảng giá, đăng ký, gia hạn)
 - Thống kê và báo cáo tổng quan (`report`)
-- Bộ kịch bản kiểm thử hộp đen đồng bộ với luồng nghiệp vụ
 
 ## Công nghệ
 - PHP, HTML, CSS, MySQL / SQL Server
