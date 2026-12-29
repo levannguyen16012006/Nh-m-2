@@ -19,7 +19,7 @@
 2. Đặt thư mục dự án vào `C:\xampp\htdocs\gymflow` (đảm bảo mở thẳng thư mục thấy file `index.php`).
 3. Mở XAMPP Control Panel, bấm Start cho Apache và MySQL
 4. Truy cập `http://localhost/phpmyadmin`, tạo database theo tên trong file cấu hình kết nối, sau đó Import file `.sql` đi kèm.
-5. Mở trình duyệt và truy cập `http://localhost/gymflow/` để vào giao diện web.
+5. Mở trình duyệt và truy cập `http://localhost/tên thư mục /` để vào giao diện web.
 
 ## Thành viên & Phân công
 - Lê Văn Nguyên (CNTT 47E — Đại học Quy Nhơn)
